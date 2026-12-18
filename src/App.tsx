@@ -72,6 +72,7 @@ export default function App(){
   priceRef.current=nextPrice;setPrice(nextPrice);if(snapshot)setMarket(snapshot);
   const nextPrices=[...pricesRef.current,nextPrice].slice(-32);pricesRef.current=nextPrices;setPrices(nextPrices);
   const p=portfolioRef.current;
+  if(!evaluate){const currentEquity=markToMarket(p,nextPrice).equityUsd/EUR_USD;setEquity(old=>[...old,currentEquity].slice(-32));addLog("Marché actualisé","Prix actualisé sans transaction : le bot n’est pas en fonctionnement.");return;}
   const decision=decideTrade(nextPrices,p.tokenQuantity>0,p.averageEntryPriceUsd,Number(takeProfit),Number(stopLoss),cooldownRef.current);
   const totalPnl=markToMarket(p,nextPrice).totalPnlUsd/EUR_USD;
   const lossLimit=Math.max(0,Number(maxLoss)||0);
@@ -117,7 +118,7 @@ export default function App(){
  function stop(){setBotState("stopped");addLog("Bot arrêté","Aucune nouvelle opération ne sera effectuée.");}
  function pause(){setBotState("paused");addLog("Bot en pause","Les analyses automatiques et les nouveaux ordres sont suspendus.");}
  function reset(){if(!window.confirm("Réinitialiser le portefeuille, les transactions et les statistiques de simulation ?"))return;setBotState("stopped");const fresh:PaperPortfolio={...EMPTY_PAPER_PORTFOLIO,cashUsd:Math.max(1,Number(budget)||1000)*EUR_USD};portfolioRef.current=fresh;setPortfolio(fresh);setHistory([]);setSpent(0);spentRef.current=0;setPrice(1);priceRef.current=1;setPrices([1]);pricesRef.current=[1];setEquity([Number(budget)||1000]);setLogs([makeLog("Simulation réinitialisée",`Nouveau capital : ${euro(Number(budget)||1000)} fictifs.`)]);setSignals(0);setRejected(0);tickRef.current=0;setCooldown(0);cooldownRef.current=0;setMarket(null);}
- function refresh(){if(mode==="simulated"){runSimCycle();return;}void runLiveCycle();}
+ function refresh(){if(mode==="simulated"){runSimCycle(false);return;}void runLiveCycle(false);}
  useEffect(()=>{if(botState!=="running")return;const interval=window.setInterval(()=>{if(mode==="simulated")runSimCycle();else void runLiveCycle();},mode==="simulated"?2000:15000);return()=>window.clearInterval(interval);},[botState,mode,scenario,chain,token,budget,orderSize,maxLoss,maxTrades,takeProfit,stopLoss]);
  const mtm=markToMarket(portfolio,price),pnl=mtm.totalPnlUsd/EUR_USD;
  const totalCapital=portfolio.cashUsd/EUR_USD+mtm.marketValueUsd/EUR_USD;
