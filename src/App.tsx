@@ -2,8 +2,8 @@ import { useMemo, useState } from "react";
 import {
   Activity, ArrowDownRight, ArrowUpRight, BarChart3, Bell, Boxes,
   ChevronDown, CircleHelp, Clock3, Coins, Cpu, ExternalLink, Gauge,
-  Layers3, Menu, Pause, Play, Plus, Radio, RefreshCw, Settings2,
-  ShieldCheck, SlidersHorizontal, Sparkles, Wallet, X, Zap
+  Layers3, Menu, Pause, Play, Radio, RefreshCw, Settings2,
+  ShieldCheck, SlidersHorizontal, Sparkles, X, Zap
 } from "lucide-react";
 
 type Venue = { name: string; chain: string; status: "Demo" | "Prévu"; symbol: string };
