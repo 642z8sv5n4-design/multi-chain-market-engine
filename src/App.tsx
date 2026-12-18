@@ -26,7 +26,6 @@ function App() {
   const [orderSize, setOrderSize] = useState(25);
   const [maxInventory, setMaxInventory] = useState(500);
   const [duration, setDuration] = useState("30 min");
-  const [chain, setChain] = useState("Toutes les chaînes");
   const [showSettings, setShowSettings] = useState(false);
   const [toast, setToast] = useState("");
   const [tick, setTick] = useState(0);
