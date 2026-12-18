@@ -1,5 +1,5 @@
 import { useMemo, useState } from "react";
-import { ArrowDownRight, ArrowUpRight, CircleAlert, RotateCcw, Wallet } from "lucide-react";
+import { ArrowDownRight, ArrowUpRight, CircleAlert, RotateCcw, Wallet, Radio, RefreshCw } from "lucide-react";
 import {
   EMPTY_PAPER_PORTFOLIO,
   executePaperOrder,
@@ -8,7 +8,8 @@ import {
   type PaperPortfolio,
   type PaperSide
 } from "./engine/paper-broker";
-import type { ChainId } from "./domain/market";
+import type { ChainId, MarketSnapshot } from "./domain/market";
+import { fetchDexScreenerToken } from "./adapters/dexscreener";
 
 const money = (value: number) => new Intl.NumberFormat("fr-FR", {
   style: "currency", currency: "USD", maximumFractionDigits: 2
@@ -24,8 +25,26 @@ export default function PaperTradingLab() {
   const [portfolio, setPortfolio] = useState<PaperPortfolio>(EMPTY_PAPER_PORTFOLIO);
   const [history, setHistory] = useState<PaperFill[]>([]);
   const [message, setMessage] = useState("Portefeuille papier prêt · aucun wallet connecté.");
+  const [market, setMarket] = useState<MarketSnapshot | null>(null);
+  const [marketLoading, setMarketLoading] = useState(false);
+  const [marketError, setMarketError] = useState("");
 
   const mark = useMemo(() => markToMarket(portfolio, Number(price) || 0), [portfolio, price]);
+
+  async function loadMarket() {
+    setMarketLoading(true);
+    setMarketError("");
+    try {
+      const snapshot = await fetchDexScreenerToken(chain, tokenAddress);
+      setMarket(snapshot);
+      setPrice(String(snapshot.priceUsd));
+      setMessage("Cours actualisé depuis DexScreener · les ordres restent simulés.");
+    } catch (error) {
+      setMarketError(error instanceof Error ? error.message : "Impossible de charger les données du marché.");
+    } finally {
+      setMarketLoading(false);
+    }
+  }
 
   function placeOrder(side: PaperSide) {
     const order = {
@@ -58,24 +77,36 @@ export default function PaperTradingLab() {
   return (
     <section className="panel paper-panel">
       <div className="panel-header">
-        <div><h2>Laboratoire d'exécution papier</h2><p>Tester des achats et ventes avec comptabilité de portefeuille</p></div>
+        <div><h2>Laboratoire d'exécution papier</h2><p>Prix de marché réel en lecture seule · exécution simulée</p></div>
         <span className="paper-mode">PAPER TRADING</span>
       </div>
-      <div className="paper-notice"><CircleAlert size={16}/> Simulation locale uniquement : aucun ordre n'est envoyé à une blockchain.</div>
+      <div className="paper-notice"><CircleAlert size={16}/> Les données de marché peuvent être réelles ; aucun ordre n'est envoyé à une blockchain.</div>
       <div className="paper-layout">
         <div className="paper-controls">
           <div className="paper-fields">
-            <label>Réseau<select value={chain} onChange={e => setChain(e.target.value as ChainId)}><option value="solana">Solana</option><option value="ethereum">Ethereum</option><option value="base">Base</option><option value="bnb">BNB Chain</option></select></label>
-            <label>Adresse / identifiant du token<input value={tokenAddress} onChange={e => setTokenAddress(e.target.value)} placeholder="Adresse du token"/></label>
+            <label>Réseau<select value={chain} onChange={e => { setChain(e.target.value as ChainId); setMarket(null); }}><option value="solana">Solana</option><option value="ethereum">Ethereum</option><option value="base">Base</option><option value="bnb">BNB Chain</option></select></label>
+            <label>Adresse du token<input value={tokenAddress} onChange={e => setTokenAddress(e.target.value)} placeholder="Adresse du token"/></label>
             <label>Prix de référence (USD)<input type="number" min="0.000000001" step="any" value={price} onChange={e => setPrice(e.target.value)}/></label>
             <label>Montant de l'ordre (USD)<input type="number" min="0.01" step="0.01" value={amount} onChange={e => setAmount(e.target.value)}/></label>
             <label>Frais (bps)<input type="number" min="0" max="1000" value={feeBps} onChange={e => setFeeBps(e.target.value)}/></label>
             <label>Slippage (bps)<input type="number" min="0" max="2000" value={slippageBps} onChange={e => setSlippageBps(e.target.value)}/></label>
           </div>
           <div className="paper-actions">
+            <button className="secondary-btn" onClick={loadMarket} disabled={marketLoading}><RefreshCw size={15}/> {marketLoading ? "Chargement…" : "Charger le marché réel"}</button>
             <button className="run-btn" onClick={() => placeOrder("buy")}><ArrowDownRight size={16}/> Simuler un achat</button>
             <button className="stop-btn" onClick={() => placeOrder("sell")}><ArrowUpRight size={16}/> Simuler une vente</button>
           </div>
+          {marketError && <div className="paper-message negative">{marketError}</div>}
+          {market && <div className="market-feed">
+            <div className="market-feed-head"><span><Radio size={14}/> MARCHÉ CONNECTÉ · LECTURE SEULE</span><small>{new Date(market.observedAt).toLocaleTimeString("fr-FR")}</small></div>
+            <div className="market-feed-grid">
+              <div><small>Prix USD</small><b>{money(market.priceUsd)}</b></div>
+              <div><small>Volume 24 h</small><b>{money(market.volume24hUsd)}</b></div>
+              <div><small>Liquidité</small><b>{money(market.liquidityUsd)}</b></div>
+              <div><small>DEX</small><b>{market.venue}</b></div>
+            </div>
+            <small className="market-source">Source : DexScreener · paire {market.pair}</small>
+          </div>}
           <div className="paper-message">{message}</div>
         </div>
         <div className="paper-portfolio">
