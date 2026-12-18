@@ -79,7 +79,7 @@ export default function App(){
   const lossLimit=Math.max(0,Number(maxLoss)||0);
   let action=decision.action,reason=decision.reason,autoStop=false;
   if(lossLimit>0&&totalPnl<=-lossLimit){if(p.tokenQuantity>0){action="sell";reason=`Limite de perte globale atteinte (${euro(totalPnl)}). Fermeture de la position et arrêt de sécurité.`;}else{action="hold";reason=`Limite de perte globale atteinte (${euro(totalPnl)}). Arrêt de sécurité.`;}autoStop=true;}
-  if(tradesRef.current>=Math.max(1,Number(maxTrades)||1)&&action!=="hold"){action="hold";reason=`Limite de ${maxTrades} transactions atteinte. Modifie la configuration pour continuer.`;autoStop=true;}
+  if(tradesRef.current>=Math.max(1,Number(maxTrades)||1)&&action==="buy"){action="hold";reason=`Limite de ${maxTrades} transactions atteinte : aucun nouvel achat. Les ventes de clôture restent autorisées.`;autoStop=true;}
   setSignals(v=>v+(action!=="hold"?1:0));
   if(action==="buy"&&spentRef.current+Number(orderSize)>Number(budget)){action="hold";reason="Budget total atteint : aucun nouvel achat n'est autorisé.";}
   if(action==="buy"||action==="sell"){
