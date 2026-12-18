@@ -1,4 +1,5 @@
 import { useMemo, useState } from "react";
+import PaperTradingLab from "./PaperTradingLab";
 import {
   Activity, ArrowDownRight, ArrowUpRight, BarChart3, Bell, Boxes,
   ChevronDown, CircleHelp, Clock3, Coins, Cpu, ExternalLink, Gauge,
@@ -112,6 +113,8 @@ function App() {
               <div className="sim-bottom"><div><span>Durée du scénario</span><select value={duration} onChange={e => setDuration(e.target.value)}><option>5 min</option><option>15 min</option><option>30 min</option><option>1 heure</option><option>4 heures</option></select></div><button className={running ? "stop-btn" : "run-btn"} onClick={startSimulation}>{running ? <><Pause size={15}/> Mettre en pause</> : <><Play size={15} fill="currentColor"/> Lancer la simulation</>}</button></div>
             </section>
           </div>
+
+          <PaperTradingLab />
 
           <div className="lower-grid">
             <section className="panel venues-panel"><div className="panel-header"><div><h2>Réseaux & plateformes</h2><p>État des connecteurs de démonstration</p></div><button className="text-link" onClick={() => setActive("Réseaux & DEX")}>Tout voir <ArrowUpRight size={14}/></button></div><div className="venue-list">{venues.slice(0,5).map((v,i)=><div className="venue-row" key={v.name}><div className={`venue-logo logo-${i}`}>{v.symbol}</div><div className="venue-name"><b>{v.name}</b><small>{v.chain}</small></div><span className={v.status === "Demo" ? "state-demo" : "state-planned"}>{v.status === "Demo" ? "Données démo" : "Planifié"}</span><ChevronDown size={14} className="venue-chevron"/></div>)}</div></section>
