@@ -50,14 +50,12 @@ export default function App(){
  const [rejected,setRejected]=useState(saved.rejected??0);
  const [spent,setSpent]=useState(saved.spent??0);
  const [loading,setLoading]=useState(false);
- const [tick,setTick]=useState(0);
  const [cooldown,setCooldown]=useState(0);
  const portfolioRef=useRef(portfolio),priceRef=useRef(price),pricesRef=useRef(prices),spentRef=useRef(spent),tickRef=useRef(0),cooldownRef=useRef(cooldown),tradesRef=useRef(portfolio.trades);
  useEffect(()=>{portfolioRef.current=portfolio},[portfolio]);
  useEffect(()=>{priceRef.current=price},[price]);
  useEffect(()=>{pricesRef.current=prices},[prices]);
  useEffect(()=>{spentRef.current=spent},[spent]);
- useEffect(()=>{tickRef.current=tick},[tick]);
  useEffect(()=>{cooldownRef.current=cooldown},[cooldown]);
  useEffect(()=>{tradesRef.current=portfolio.trades},[portfolio.trades]);
 
