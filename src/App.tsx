@@ -66,7 +66,7 @@ export default function App(){
  },[mode,scenario,chain,token,budget,orderSize,maxLoss,maxTrades,takeProfit,stopLoss,portfolio,history,spent,price,prices,equity,logs,signals,rejected]);
 
  function addLog(title:string,detail:string,kind:ActivityEntry["kind"]="info"){setLogs(old=>[makeLog(title,detail,kind),...old].slice(0,60));}
- function applyPrice(nextPrice:number,snapshot:MarketSnapshot|null,advanceTick=true){
+ function applyPrice(nextPrice:number,snapshot:MarketSnapshot|null,advanceTick=true,evaluate=true){
   if(!Number.isFinite(nextPrice)||nextPrice<=0){addLog("Prix invalide","Le point de marché a été ignoré.","warning");return;}
   if(advanceTick){tickRef.current+=1;}
   priceRef.current=nextPrice;setPrice(nextPrice);if(snapshot)setMarket(snapshot);
@@ -95,23 +95,23 @@ export default function App(){
   if(autoStop){setBotState("stopped");addLog("Arrêt de sécurité","Le bot a arrêté les nouvelles opérations.","warning");}
  }
 
- async function runLiveCycle(){
+ async function runLiveCycle(evaluate=true){
   if(!token.trim()||token==="DEMO-SOL"){addLog("Adresse nécessaire","En mode marché réel, colle l'adresse du contrat du token.","warning");setBotState("paused");return;}
   setLoading(true);
   try{
    const snap=await fetchDexScreenerToken(chain,token);
    const previous=priceRef.current;
-   applyPrice(snap.priceUsd,{...snap,observedAt:new Date().toISOString()},true);
+   applyPrice(snap.priceUsd,{...snap,observedAt:new Date().toISOString()},true,evaluate);
    const change=previous>0?(snap.priceUsd/previous-1)*100:0;
    addLog("Données DexScreener reçues",`Prix ${snap.priceUsd.toPrecision(7)} $. Variation depuis le dernier relevé : ${change>=0?"+":""}${change.toFixed(3)} %.`);
   }catch(error){addLog("Connexion au marché impossible",error instanceof Error?error.message:"Erreur inconnue.","warning");}
   finally{setLoading(false);}
  }
- function runSimCycle(){
+ function runSimCycle(evaluate=true){
   const nextTick=tickRef.current+1;
   const next=nextSimulatedPrice(priceRef.current,nextTick,scenario);
   const snap:MarketSnapshot={chain,venue:chain==="solana"?"raydium":chain==="bnb"?"pancakeswap":"uniswap",pair:"MARCHÉ-SIMULÉ",priceUsd:next,volume24hUsd:250000+Math.abs(Math.sin(nextTick))*150000,liquidityUsd:85000,observedAt:new Date().toISOString(),dataMode:"demo"};
-  applyPrice(next,snap,true);
+  applyPrice(next,snap,true,evaluate);
  }
  function start(){if(mode==="live"&&(!token.trim()||token==="DEMO-SOL")){setShowConfig(true);addLog("Configuration requise","Renseigne l'adresse réelle du token pour le mode marché réel.","warning");return;}setBotState("running");addLog("Bot démarré",mode==="simulated"?`Marché fictif : ${scenarioNames[scenario]}. Une analyse toutes les 2 secondes.`:"Marché réel DexScreener, portefeuille fictif. Une analyse toutes les 15 secondes.");if(mode==="simulated")runSimCycle();else void runLiveCycle();}
  function stop(){setBotState("stopped");addLog("Bot arrêté","Aucune nouvelle opération ne sera effectuée.");}
