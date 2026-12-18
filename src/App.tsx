@@ -40,6 +40,7 @@ export default function App() {
       const snap=await fetchDexScreenerToken(chain,token);
       setMarket(snap);setLastPrice(snap.priceUsd);
       const previous=baselineRef.current;
+      if(botState!=="running"){setBaseline(snap.priceUsd);baselineRef.current=snap.priceUsd;setMessage("Marché connecté. Appuie sur « Lancer le bot » pour démarrer la simulation automatique.");return;}
       if(previous===null){setBaseline(snap.priceUsd);baselineRef.current=snap.priceUsd;setMessage("Marché connecté. Le bot attend un signal de marché.");return;}
       const p=portfolioRef.current;
       const lossLimit=Number(maxLoss)||0;
