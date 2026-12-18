@@ -17,7 +17,6 @@ export default function App() {
   const [budget,setBudget]=useState("500");
   const [orderSize,setOrderSize]=useState("25");
   const [maxLoss,setMaxLoss]=useState("30");
-  const [saved,setSaved]=useState(false);
   const [portfolio,setPortfolio]=useState<PaperPortfolio>(EMPTY_PAPER_PORTFOLIO);
   const [history,setHistory]=useState<PaperFill[]>([]);
   const [market,setMarket]=useState<MarketSnapshot|null>(null);
@@ -63,7 +62,7 @@ export default function App() {
   useEffect(()=>{if(botState!=="running")return;let busy=false;const id=window.setInterval(async()=>{if(busy)return;busy=true;try{await checkMarket()}finally{busy=false}},15000);return()=>window.clearInterval(id)},[botState,chain,token,budget,orderSize,maxLoss]);
   function start(){if(!token.trim()){setShowConfig(true);setMessage("Renseigne d'abord l'adresse du token.");return;}setBotState("running");setMessage("Bot lancé en simulation. Vérification du marché toutes les 15 secondes.");void checkMarket();}
   function stop(){setBotState("stopped");setMessage("Bot arrêté. Ton portefeuille simulé est conservé.");}
-  function save(){setSaved(true);setShowConfig(false);setMessage("Configuration enregistrée.");}
+  function save(){setShowConfig(false);setMessage("Configuration enregistrée.");}
   const mtm=markToMarket(portfolio,lastPrice??0);
   const volume=portfolio.executedVolumeUsd/EUR_USD;
   const pnl=mtm.totalPnlUsd/EUR_USD;
