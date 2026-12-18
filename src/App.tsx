@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from "react";
-import { Activity, Play, Pause, Square, Settings, ShieldCheck, RefreshCw, RotateCcw, TrendingUp, Bot, Wifi, FlaskConical } from "lucide-react";
+import { Activity, Play, Pause, Square, Settings, ShieldCheck, RefreshCw, RotateCcw, Bot, Wifi, FlaskConical } from "lucide-react";
 import { EMPTY_PAPER_PORTFOLIO, executePaperOrder, markToMarket, type PaperFill, type PaperPortfolio } from "./engine/paper-broker";
 import { decideTrade, nextSimulatedPrice, type SimulationScenario } from "./engine/simulation";
 import type { ChainId, MarketSnapshot } from "./domain/market";
@@ -68,7 +68,7 @@ export default function App(){
  function addLog(title:string,detail:string,kind:ActivityEntry["kind"]="info"){setLogs(old=>[makeLog(title,detail,kind),...old].slice(0,60));}
  function applyPrice(nextPrice:number,snapshot:MarketSnapshot|null,advanceTick=true){
   if(!Number.isFinite(nextPrice)||nextPrice<=0){addLog("Prix invalide","Le point de marché a été ignoré.","warning");return;}
-  if(advanceTick){tickRef.current+=1;setTick(tickRef.current);}
+  if(advanceTick){tickRef.current+=1;}
   priceRef.current=nextPrice;setPrice(nextPrice);if(snapshot)setMarket(snapshot);
   const nextPrices=[...pricesRef.current,nextPrice].slice(-32);pricesRef.current=nextPrices;setPrices(nextPrices);
   const p=portfolioRef.current;
@@ -76,7 +76,7 @@ export default function App(){
   const totalPnl=markToMarket(p,nextPrice).totalPnlUsd/EUR_USD;
   const lossLimit=Math.max(0,Number(maxLoss)||0);
   let action=decision.action,reason=decision.reason,autoStop=false;
-  if(p.tokenQuantity>0&&lossLimit>0&&totalPnl<=-lossLimit){action="sell";reason=`Limite de perte globale atteinte (${euro(totalPnl)}). Fermeture de la position et arrêt de sécurité.`;autoStop=true;}
+  if(lossLimit>0&&totalPnl<=-lossLimit){if(p.tokenQuantity>0){action="sell";reason=`Limite de perte globale atteinte (${euro(totalPnl)}). Fermeture de la position et arrêt de sécurité.`;}else{action="hold";reason=`Limite de perte globale atteinte (${euro(totalPnl)}). Arrêt de sécurité.`;}autoStop=true;}
   if(tradesRef.current>=Math.max(1,Number(maxTrades)||1)&&action!=="hold"){action="hold";reason=`Limite de ${maxTrades} transactions atteinte. Modifie la configuration pour continuer.`;autoStop=true;}
   setSignals(v=>v+(action!=="hold"?1:0));
   if(action==="buy"&&spentRef.current+Number(orderSize)>Number(budget)){action="hold";reason="Budget total atteint : aucun nouvel achat n'est autorisé.";}
@@ -116,10 +116,10 @@ export default function App(){
  function start(){if(mode==="live"&&(!token.trim()||token==="DEMO-SOL")){setShowConfig(true);addLog("Configuration requise","Renseigne l'adresse réelle du token pour le mode marché réel.","warning");return;}setBotState("running");addLog("Bot démarré",mode==="simulated"?`Marché fictif : ${scenarioNames[scenario]}. Une analyse toutes les 2 secondes.`:"Marché réel DexScreener, portefeuille fictif. Une analyse toutes les 15 secondes.");if(mode==="simulated")runSimCycle();else void runLiveCycle();}
  function stop(){setBotState("stopped");addLog("Bot arrêté","Aucune nouvelle opération ne sera effectuée.");}
  function pause(){setBotState("paused");addLog("Bot en pause","Les analyses automatiques et les nouveaux ordres sont suspendus.");}
- function reset(){if(!window.confirm("Réinitialiser le portefeuille, les transactions et les statistiques de simulation ?"))return;setBotState("stopped");const fresh:PaperPortfolio={...EMPTY_PAPER_PORTFOLIO,cashUsd:Math.max(1,Number(budget)||1000)*EUR_USD};portfolioRef.current=fresh;setPortfolio(fresh);setHistory([]);setSpent(0);spentRef.current=0;setPrice(1);priceRef.current=1;setPrices([1]);pricesRef.current=[1];setEquity([Number(budget)||1000]);setLogs([makeLog("Simulation réinitialisée",`Nouveau capital : ${euro(Number(budget)||1000)} fictifs.`)]);setSignals(0);setRejected(0);setTick(0);tickRef.current=0;setCooldown(0);cooldownRef.current=0;setMarket(null);}
+ function reset(){if(!window.confirm("Réinitialiser le portefeuille, les transactions et les statistiques de simulation ?"))return;setBotState("stopped");const fresh:PaperPortfolio={...EMPTY_PAPER_PORTFOLIO,cashUsd:Math.max(1,Number(budget)||1000)*EUR_USD};portfolioRef.current=fresh;setPortfolio(fresh);setHistory([]);setSpent(0);spentRef.current=0;setPrice(1);priceRef.current=1;setPrices([1]);pricesRef.current=[1];setEquity([Number(budget)||1000]);setLogs([makeLog("Simulation réinitialisée",`Nouveau capital : ${euro(Number(budget)||1000)} fictifs.`)]);setSignals(0);setRejected(0);tickRef.current=0;setCooldown(0);cooldownRef.current=0;setMarket(null);}
  function refresh(){if(mode==="simulated"){runSimCycle();return;}void runLiveCycle();}
  useEffect(()=>{if(botState!=="running")return;const interval=window.setInterval(()=>{if(mode==="simulated")runSimCycle();else void runLiveCycle();},mode==="simulated"?2000:15000);return()=>window.clearInterval(interval);},[botState,mode,scenario,chain,token,budget,orderSize,maxLoss,maxTrades,takeProfit,stopLoss]);
- const mtm=markToMarket(portfolio,price),equityNow=mtm.equityUsd/EUR_USD,pnl=mtm.totalPnlUsd/EUR_USD;
+ const mtm=markToMarket(portfolio,price),pnl=mtm.totalPnlUsd/EUR_USD;
  const totalCapital=portfolio.cashUsd/EUR_USD+mtm.marketValueUsd/EUR_USD;
  const buys=history.filter(f=>f.status==="filled"&&f.order.side==="buy").length,sells=history.filter(f=>f.status==="filled"&&f.order.side==="sell").length;
  const priceLine=chartPoints(prices),equityLine=chartPoints(equity);
@@ -127,7 +127,7 @@ export default function App(){
   <header className="simple-header"><div className="simple-brand"><span><Activity size={21}/></span><div><b>MARKET ENGINE</b><small>LABORATOIRE DE TRADING</small></div></div><span className={mode==="simulated"?"simple-mode":"simple-mode live"}><i/>{mode==="simulated"?"MARCHÉ FICTIF":"MARCHÉ RÉEL · PAPER"}</span></header>
   <main className="simple-main">
    <div className="simple-intro"><p>TON ESPACE DE TEST</p><h1>Bonjour 👋</h1><span>Observe, teste et comprends chaque décision du bot.</span></div>
-   <div className="sim-mode-switch"><button className={mode==="simulated"?"selected":""} onClick={()=>{setMode("simulated");setBotState("stopped");addLog("Mode changé","Tu utilises maintenant un marché entièrement fictif.");}}><FlaskConical size={17}/> Marché simulé</button><button className={mode==="live"?"selected":""} onClick={()=>{setMode("live");setBotState("stopped");addLog("Mode changé","Prix DexScreener réels, transactions toujours fictives.");}}><Wifi size={17}/> Prix réels</button></div>
+   <div className="sim-mode-switch"><button className={mode==="simulated"?"selected":""} onClick={()=>{setMode("simulated");setBotState("stopped");priceRef.current=1;setPrice(1);pricesRef.current=[1];setPrices([1]);setMarket(null);addLog("Mode changé","Tu utilises maintenant un marché entièrement fictif.");}}><FlaskConical size={17}/> Marché simulé</button><button className={mode==="live"?"selected":""} onClick={()=>{setMode("live");setBotState("stopped");priceRef.current=0;setPrice(0);pricesRef.current=[];setPrices([]);setMarket(null);addLog("Mode changé","Prix DexScreener réels, transactions toujours fictives.");}}><Wifi size={17}/> Prix réels</button></div>
    <section className="simple-status"><div><small>ÉTAT DU BOT</small><b className={botState}>{names[botState]}</b><small className="status-explain">{botState==="running"?(mode==="simulated"?"Analyse automatique toutes les 2 secondes":"Analyse automatique toutes les 15 secondes"):botState==="paused"?"En attente de reprise":"Prêt à démarrer"}</small></div><span className={botState==="running"?"simple-live":""}/></section>
    <section className="simple-controls"><button className="simple-start" onClick={start} disabled={loading||botState==="running"}><Play size={19} fill="currentColor"/> Lancer le bot</button><div><button onClick={pause} disabled={botState!=="running"}><Pause size={17}/> Pause</button><button onClick={stop} disabled={botState==="stopped"}><Square size={16}/> Arrêter</button></div><button className="simple-config" onClick={()=>setShowConfig(true)}><Settings size={18}/> Configurer mon bot <span>›</span></button></section>
    {mode==="simulated"&&<section className="simple-card scenario-card"><div className="simple-card-head"><h2>Scénario de marché</h2><span><FlaskConical size={14}/> 100 % fictif</span></div><label className="scenario-select">Comportement du prix<select value={scenario} onChange={e=>{setScenario(e.target.value as SimulationScenario);setBotState("stopped");addLog("Scénario modifié",`Nouveau scénario : ${scenarioNames[e.target.value as SimulationScenario]}.`);}}>{Object.entries(scenarioNames).map(([value,label])=><option key={value} value={value}>{label}</option>)}</select></label><p className="simple-hint">Le prix évolue automatiquement. Change de scénario pour observer les réactions du bot. « Marché stable » sert à vérifier qu'il sait aussi ne rien faire.</p></section>}
