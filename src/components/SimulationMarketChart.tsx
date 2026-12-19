@@ -14,6 +14,7 @@ export default function SimulationMarketChart({chain,pairAddress,marketPriceUsd,
  const candlesSeries=useRef<ISeriesApi<"Candlestick">|null>(null);
  const simulationSeries=useRef<ISeriesApi<"Line">|null>(null);
  const volumeSeries=useRef<ISeriesApi<"Histogram">|null>(null);
+ const markersRef=useRef<ReturnType<typeof createSeriesMarkers>|null>(null);
  const baseCandles=useRef<Candle[]>([]);
  const [loading,setLoading]=useState(false);
  const [error,setError]=useState("");
@@ -25,11 +26,12 @@ export default function SimulationMarketChart({chain,pairAddress,marketPriceUsd,
   chartRef.current=chart;
   candlesSeries.current=chart.addSeries(CandlestickSeries,{upColor:"#42bd91",downColor:"#e17b83",borderVisible:false,wickUpColor:"#42bd91",wickDownColor:"#e17b83"});
   simulationSeries.current=chart.addSeries(LineSeries,{color:"#a6b6ff",lineWidth:3,priceLineVisible:false,lastValueVisible:true,title:"Simulation"});
+  markersRef.current=createSeriesMarkers(simulationSeries.current,[]);
   volumeSeries.current=chart.addSeries(HistogramSeries,{priceScaleId:"volume",priceLineVisible:false,lastValueVisible:false,base:0});
   chart.priceScale("volume").applyOptions({scaleMargins:{top:0.82,bottom:0},visible:false});
   const observer=new ResizeObserver(entries=>{const width=entries[0]?.contentRect.width;if(width)chart.applyOptions({width});});
   observer.observe(host.current);
-  return()=>{observer.disconnect();chart.remove();chartRef.current=null;};
+  return()=>{observer.disconnect();chart.remove();chartRef.current=null;markersRef.current=null;};
  },[]);
 
  useEffect(()=>{
