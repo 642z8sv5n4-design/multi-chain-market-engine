@@ -2,9 +2,10 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { Play, Pause, Square, RotateCcw, FlaskConical, ArrowDownToLine, ArrowUpFromLine, Settings2 } from "lucide-react";
 import type { ChainId } from "./domain/market";
 import { fetchDexScreenerToken } from "./adapters/dexscreener";
+import SimulationMarketChart from "./components/SimulationMarketChart";
 
 type Scenario = "low" | "medium" | "high" | "repeat" | "alternate" | "multi";
-type Tx = { id:number; time:string; wallet:string; side:"buy"|"sell"; amount:number; fee:number };
+type Tx = { id:number; time:string; timestamp:number; wallet:string; side:"buy"|"sell"; amount:number; fee:number };
 const presets:Record<Scenario,{label:string;frequency:number;buyShare:number}> = {
  low:{label:"Activité faible",frequency:3000,buyShare:50},
  medium:{label:"Activité moyenne",frequency:1500,buyShare:50},
@@ -30,7 +31,7 @@ export default function VolumeSimulator(){
   if(tickRef.current>=maxCount || (startedAtRef.current!==null&&Date.now()-startedAtRef.current>=durationMs)){stop();return;}
   const index=tickRef.current, isAlternate=scenario==="alternate", buy=isAlternate?index%2===0:((index*37)%100)<safeNum(buyShare,0,100);
   const fee=amount*0.003, wallet=(index%walletCount)+1;
-  const entry:Tx={id:index+1,time:new Date().toLocaleTimeString("fr-FR"),wallet:`Wallet virtuel ${wallet}`,side:buy?"buy":"sell",amount,fee};
+  const entry:Tx={id:index+1,time:new Date().toLocaleTimeString("fr-FR"),timestamp:Date.now(),wallet:`Wallet virtuel ${wallet}`,side:buy?"buy":"sell",amount,fee};
   tickRef.current+=1;volumeRef.current+=amount;feeRef.current+=fee;usedRef.current=Math.min(capitalValue,usedRef.current+(buy?amount+fee:fee));
   setTick(tickRef.current);setVolume(volumeRef.current);setFees(feeRef.current);setUsed(usedRef.current);
   if(buy)setBuys(v=>v+1);else setSells(v=>v+1);
@@ -69,7 +70,7 @@ export default function VolumeSimulator(){
   </section>
   <section className="vs-card"><div className="vs-head"><h2>Résultats simulés</h2><span>DONNÉES FICTIVES</span></div><div className="vs-stats"><div><small>Volume simulé</small><b>{money(volume)}</b></div><div><small>Achats / ventes</small><b>{buys} / {sells}</b></div><div><small>Portefeuilles virtuels</small><b>{walletCount}</b></div><div><small>Capital engagé estimé</small><b>{money(used)}</b></div><div><small>Frais estimés (0,30 %)</small><b>{money(fees)}</b></div><div><small>Capital fictif restant</small><b>{money(Math.max(0,capitalValue-used))}</b></div></div>
    <div className="vs-chart"><div><b>Volume cumulé simulé</b><small>EUR · FICTIF</small></div><svg viewBox="0 0 320 90" role="img" aria-label="Courbe du volume fictif"><polyline points={chart} fill="none" stroke="#91a8ff" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round"/></svg></div>
-   <div className="vs-chart vs-live-chart"><div><b>Graphique réel du token</b><small>{pairAddress?"DEXSCREENER · MARCHÉ RÉEL":"EN ATTENTE DU TOKEN"}</small></div>{pairAddress?<><iframe title="Graphique de marché DexScreener en direct" src={`https://dexscreener.com/${chain==="bnb"?"bsc":chain}/${pairAddress}?embed=1&theme=dark&trades=0&info=0`} loading="lazy" referrerPolicy="no-referrer" allow="clipboard-write"/><a href={`https://dexscreener.com/${chain==="bnb"?"bsc":chain}/${pairAddress}`} target="_blank" rel="noreferrer">Ouvrir le graphique complet sur DexScreener ↗</a></>:<p className="vs-empty">{loading?"Recherche de la paire et du graphique…":"Colle l’adresse du token. Le graphique réel apparaîtra ici dès qu’une paire est trouvée sur le réseau choisi."}</p>}{marketError&&<p className="vs-error">{marketError}</p>}</div>
+   <div className="vs-chart vs-live-chart"><div><b>Graphique réel + simulation</b><small>{pairAddress?"MARCHÉ RÉEL + ORDRES VIRTUELS":"EN ATTENTE DU TOKEN"}</small></div><SimulationMarketChart chain={chain} pairAddress={pairAddress} marketPriceUsd={marketPriceUsd} liquidityUsd={liquidity} txs={txs}/>{marketError&&<p className="vs-error">{marketError}</p>}{pairAddress&&<a href={`https://dexscreener.com/${chain==="bnb"?"bsc":chain}/${pairAddress}`} target="_blank" rel="noreferrer">Ouvrir le marché réel sur DexScreener ↗</a>}</div>
    <div className="vs-chart vs-token-chart"><div><b>Trajectoire hypothétique du token</b><small>{marketPriceUsd===null?"PRIX RÉEL À CHARGER":"BASE RÉELLE · PARCOURS FICTIF"}</small></div>
     {tokenChart?<><div className="vs-token-price"><span>Prix de référence : {tokenChart.first.toPrecision(6)} $</span><strong>Prix final simulé : {tokenChart.last.toPrecision(6)} $</strong></div><svg viewBox="0 0 320 110" role="img" aria-label="Trajectoire hypothétique du prix avec barres de volume simulé"><line x1="0" y1="88" x2="320" y2="88" stroke="rgba(255,255,255,.12)"/>{tokenChart.bars.map((bar,i)=><rect key={i} x={Math.max(0,bar.x-1.5)} y={88-bar.h} width="3" height={bar.h} rx="1" fill={bar.buy?"#4fbd91":"#e17b83"} opacity=".55"/>)}<polyline points={tokenChart.points} fill="none" stroke="#91a8ff" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round"/></svg><div className="vs-chart-legend"><span><i className="buy"/> Achats virtuels</span><span><i className="sell"/> Ventes virtuelles</span><span><i className="line"/> Prix hypothétique</span></div></>:<p className="vs-empty">Charge d'abord le marché du token, puis lance la simulation pour afficher sa trajectoire hypothétique et les volumes virtuels.</p>}
     <small>Visualisation illustrative calculée à partir du dernier prix DexScreener et des ordres fictifs. Ce n'est pas un historique réel, une prévision de prix ou une modification du graphique public.</small>
