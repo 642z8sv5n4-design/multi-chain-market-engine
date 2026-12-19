@@ -19,7 +19,7 @@ const safeNum=(v:string,min:number,max:number)=>Math.min(max,Math.max(min,Number
 export default function VolumeSimulator(){
  const [chain,setChain]=useState<ChainId>("solana"),[token,setToken]=useState(""),[wallets,setWallets]=useState("5"),[capital,setCapital]=useState("1000"),[order,setOrder]=useState("10"),[count,setCount]=useState("100"),[frequency,setFrequency]=useState("1000"),[buyShare,setBuyShare]=useState("50"),[duration,setDuration]=useState("5");
  const [scenario,setScenario]=useState<Scenario>("medium"),[state,setState]=useState<"stopped"|"running"|"paused">("stopped");
- const [txs,setTxs]=useState<Tx[]>([]),[volume,setVolume]=useState(0),[fees,setFees]=useState(0),[used,setUsed]=useState(0),[buys,setBuys]=useState(0),[sells,setSells]=useState(0),[tick,setTick]=useState(0),[realVolume,setRealVolume]=useState<number|null>(null),[liquidity,setLiquidity]=useState<number|null>(null),[loading,setLoading]=useState(false);
+ const [txs,setTxs]=useState<Tx[]>([]),[volume,setVolume]=useState(0),[fees,setFees]=useState(0),[used,setUsed]=useState(0),[buys,setBuys]=useState(0),[sells,setSells]=useState(0),[tick,setTick]=useState(0),[realVolume,setRealVolume]=useState<number|null>(null),[liquidity,setLiquidity]=useState<number|null>(null),[marketPriceUsd,setMarketPriceUsd]=useState<number|null>(null),[loading,setLoading]=useState(false);
  const timer=useRef<number|null>(null), tickRef=useRef(0), volumeRef=useRef(0), feeRef=useRef(0), usedRef=useRef(0), txRef=useRef<Tx[]>([]), startedAtRef=useRef<number|null>(null);
  const maxCount=safeNum(count,1,10000), amount=safeNum(order,0.01,100000), capitalValue=safeNum(capital,1,10000000), walletCount=safeNum(wallets,1,100), interval=safeNum(frequency,100,60000), durationMs=safeNum(duration,1,1440)*60000;
  const scenarioInfo=presets[scenario];
@@ -40,10 +40,24 @@ export default function VolumeSimulator(){
  }
  function start(){if(state==="running")return;if(tickRef.current>=maxCount||usedRef.current>=capitalValue){return;}startedAtRef.current=Date.now();setState("running");oneTick();if(tickRef.current<maxCount&&usedRef.current<capitalValue)timer.current=window.setInterval(oneTick,interval);}
  function pause(){stop();setState("paused");}
- async function loadMarket(){if(!token.trim()){return;}setLoading(true);try{const data=await fetchDexScreenerToken(chain,token);setRealVolume(data.volume24hUsd);setLiquidity(data.liquidityUsd);}catch{setRealVolume(null);setLiquidity(null);}finally{setLoading(false);}}
+ async function loadMarket(){if(!token.trim()){return;}setLoading(true);try{const data=await fetchDexScreenerToken(chain,token);setRealVolume(data.volume24hUsd);setLiquidity(data.liquidityUsd);setMarketPriceUsd(data.priceUsd);}catch{setRealVolume(null);setLiquidity(null);setMarketPriceUsd(null);}finally{setLoading(false);}}
  useEffect(()=>()=>{if(timer.current!==null)window.clearInterval(timer.current);},[]);
  useEffect(()=>{if(state!=="running"||timer.current===null)return;window.clearInterval(timer.current);timer.current=window.setInterval(oneTick,interval);return()=>{if(timer.current!==null)window.clearInterval(timer.current);};},[interval]);
  const chart=useMemo(()=>{const vals=[0,...txs.slice().reverse().map((_,i)=>Math.min(volume,(i+1)*amount))];const max=Math.max(1,...vals);return vals.map((v,i)=>`${i/(Math.max(1,vals.length-1))*320},${84-(v/max)*72}`).join(" ");},[txs,volume,amount]);
+ const tokenChart=useMemo(()=>{
+  const ordered=txs.slice().reverse();
+  if(marketPriceUsd===null||marketPriceUsd<=0||ordered.length===0)return null;
+  let imbalance=0;
+  const prices=[marketPriceUsd,...ordered.map(tx=>{
+   imbalance+=tx.side==="buy"?tx.amount:-tx.amount;
+   const relative=liquidity&&liquidity>0?Math.max(-0.08,Math.min(0.08,(imbalance/liquidity)*0.1)):0;
+   return marketPriceUsd*(1+relative);
+  })];
+  const low=Math.min(...prices),high=Math.max(...prices),span=Math.max(high-low,marketPriceUsd*0.0001);
+  const points=prices.map((p,i)=>`${i/(Math.max(1,prices.length-1))*320},${82-((p-low)/span)*66}`).join(" ");
+  const bars=ordered.map((tx,i)=>({x:i/(Math.max(1,ordered.length-1))*320,buy:tx.side==="buy",h:Math.max(2,Math.min(18,tx.amount/Math.max(0.01,amount)*12))}));
+  return {points,bars,first:prices[0],last:prices[prices.length-1]};
+ },[txs,marketPriceUsd,liquidity,amount]);
  return <div className="vs-wrap">
   <div className="vs-intro"><div className="vs-kicker"><FlaskConical size={15}/> LABORATOIRE · SIMULATION UNIQUEMENT</div><h1>Volume Simulator</h1><p>Étudie l'effet de transactions virtuelles répétées sans envoyer d'ordres ni modifier le volume public.</p></div>
   <div className="vs-warning">Toutes les transactions, portefeuilles et volumes de ce module sont fictifs. Ils ne seront jamais publiés sur DexScreener ou une blockchain.</div>
@@ -55,6 +69,10 @@ export default function VolumeSimulator(){
   </section>
   <section className="vs-card"><div className="vs-head"><h2>Résultats simulés</h2><span>DONNÉES FICTIVES</span></div><div className="vs-stats"><div><small>Volume simulé</small><b>{money(volume)}</b></div><div><small>Achats / ventes</small><b>{buys} / {sells}</b></div><div><small>Portefeuilles virtuels</small><b>{walletCount}</b></div><div><small>Capital engagé estimé</small><b>{money(used)}</b></div><div><small>Frais estimés (0,30 %)</small><b>{money(fees)}</b></div><div><small>Capital fictif restant</small><b>{money(Math.max(0,capitalValue-used))}</b></div></div>
    <div className="vs-chart"><div><b>Volume cumulé simulé</b><small>EUR · FICTIF</small></div><svg viewBox="0 0 320 90" role="img" aria-label="Courbe du volume fictif"><polyline points={chart} fill="none" stroke="#91a8ff" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round"/></svg></div>
+   <div className="vs-chart vs-token-chart"><div><b>Trajectoire hypothétique du token</b><small>{marketPriceUsd===null?"PRIX RÉEL À CHARGER":"BASE RÉELLE · PARCOURS FICTIF"}</small></div>
+    {tokenChart?<><div className="vs-token-price"><span>Prix de référence : ${tokenChart.first.toPrecision(6)} $</span><strong>Prix final simulé : ${tokenChart.last.toPrecision(6)} $</strong></div><svg viewBox="0 0 320 110" role="img" aria-label="Trajectoire hypothétique du prix avec barres de volume simulé"><line x1="0" y1="88" x2="320" y2="88" stroke="rgba(255,255,255,.12)"/>{tokenChart.bars.map((bar,i)=><rect key={i} x={Math.max(0,bar.x-1.5)} y={88-bar.h} width="3" height={bar.h} rx="1" fill={bar.buy?"#4fbd91":"#e17b83"} opacity=".55"/>)}<polyline points={tokenChart.points} fill="none" stroke="#91a8ff" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round"/></svg><div className="vs-chart-legend"><span><i className="buy"/> Achats virtuels</span><span><i className="sell"/> Ventes virtuelles</span><span><i className="line"/> Prix hypothétique</span></div></>:<p className="vs-empty">Charge d'abord le marché du token, puis lance la simulation pour afficher sa trajectoire hypothétique et les volumes virtuels.</p>}
+    <small>Visualisation illustrative calculée à partir du dernier prix DexScreener et des ordres fictifs. Ce n'est pas un historique réel, une prévision de prix ou une modification du graphique public.</small>
+   </div>
    <div className="vs-market"><div><b>Comparaison avec le marché</b><button onClick={loadMarket} disabled={loading||!token.trim()}>{loading?"Chargement…":"Charger DexScreener"}</button></div><p>Volume réel 24 h : <strong>{realVolume===null?"Non chargé":money(realVolume)}</strong></p><p>Volume simulé : <strong>{money(volume)} · fictif</strong></p><p>Somme indicative (pas un volume public) : <strong>{comparison===null?"—":money(comparison)}</strong></p><p>Liquidité réelle observée : <strong>{liquidity===null?"Non chargée":money(liquidity)}</strong></p><p>Rapport volume simulé / liquidité : <strong>{theoreticalImpact===null?"—":theoreticalImpact.toFixed(3)+" %"}</strong></p><small>Le rapport est un indicateur arithmétique, pas une prévision de variation du prix ou d'impact réel sur le marché.</small></div>
   </section>
   <section className="vs-card"><div className="vs-head"><h2>Historique des transactions virtuelles</h2><span>{txs.length} affichées</span></div>{txs.length===0?<p className="vs-empty">Aucune transaction simulée. Configure les paramètres puis lance le module.</p>:txs.slice(0,30).map(tx=><div className="vs-tx" key={tx.id}><span className={tx.side}>{tx.side==="buy"?<ArrowDownToLine size={15}/>:<ArrowUpFromLine size={15}/>}{tx.side==="buy"?"Achat":"Vente"}</span><b>{money(tx.amount)}</b><small>{tx.wallet} · frais {money(tx.fee)}</small><time>{tx.time}</time></div>)}</section>
