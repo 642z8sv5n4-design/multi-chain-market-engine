@@ -19,14 +19,14 @@ const safeNum=(v:string,min:number,max:number)=>Math.min(max,Math.max(min,Number
 export default function VolumeSimulator(){
  const [chain,setChain]=useState<ChainId>("solana"),[token,setToken]=useState(""),[wallets,setWallets]=useState("5"),[capital,setCapital]=useState("1000"),[order,setOrder]=useState("10"),[count,setCount]=useState("100"),[frequency,setFrequency]=useState("1000"),[buyShare,setBuyShare]=useState("50"),[duration,setDuration]=useState("5");
  const [scenario,setScenario]=useState<Scenario>("medium"),[state,setState]=useState<"stopped"|"running"|"paused">("stopped");
- const [txs,setTxs]=useState<Tx[]>([]),[volume,setVolume]=useState(0),[fees,setFees]=useState(0),[used,setUsed]=useState(0),[buys,setBuys]=useState(0),[sells,setSells]=useState(0),[tick,setTick]=useState(0),[realVolume,setRealVolume]=useState<number|null>(null),[liquidity,setLiquidity]=useState<number|null>(null),[loading,setLoading]=useState(false),[startedAt,setStartedAt]=useState<number|null>(null);
+ const [txs,setTxs]=useState<Tx[]>([]),[volume,setVolume]=useState(0),[fees,setFees]=useState(0),[used,setUsed]=useState(0),[buys,setBuys]=useState(0),[sells,setSells]=useState(0),[tick,setTick]=useState(0),[realVolume,setRealVolume]=useState<number|null>(null),[liquidity,setLiquidity]=useState<number|null>(null),[loading,setLoading]=useState(false);
  const timer=useRef<number|null>(null), tickRef=useRef(0), volumeRef=useRef(0), feeRef=useRef(0), usedRef=useRef(0), txRef=useRef<Tx[]>([]), startedAtRef=useRef<number|null>(null);
  const maxCount=safeNum(count,1,10000), amount=safeNum(order,0.01,100000), capitalValue=safeNum(capital,1,10000000), walletCount=safeNum(wallets,1,100), interval=safeNum(frequency,100,60000), durationMs=safeNum(duration,1,1440)*60000;
  const scenarioInfo=presets[scenario];
  const theoreticalImpact=liquidity&&liquidity>0?Math.min(100,(volume/liquidity)*100):null;
  const comparison=realVolume!==null?realVolume+volume:null;
  function stop(){setState("stopped");if(timer.current!==null){window.clearInterval(timer.current);timer.current=null;}}
- function reset(){stop();setTxs([]);txRef.current=[];setVolume(0);volumeRef.current=0;setFees(0);feeRef.current=0;setUsed(0);usedRef.current=0;setBuys(0);setSells(0);setTick(0);tickRef.current=0;setStartedAt(null);startedAtRef.current=null;}
+ function reset(){stop();setTxs([]);txRef.current=[];setVolume(0);volumeRef.current=0;setFees(0);feeRef.current=0;setUsed(0);usedRef.current=0;setBuys(0);setSells(0);setTick(0);tickRef.current=0;startedAtRef.current=null;}
  function oneTick(){
   if(tickRef.current>=maxCount || (startedAtRef.current!==null&&Date.now()-startedAtRef.current>=durationMs)){stop();return;}
   const index=tickRef.current, isAlternate=scenario==="alternate", buy=isAlternate?index%2===0:((index*37)%100)<safeNum(buyShare,0,100);
@@ -38,7 +38,7 @@ export default function VolumeSimulator(){
   txRef.current=[entry,...txRef.current].slice(0,200);setTxs(txRef.current);
   if(tickRef.current>=maxCount||usedRef.current>=capitalValue){stop();}
  }
- function start(){if(state==="running")return;if(tickRef.current>=maxCount||usedRef.current>=capitalValue){return;}startedAtRef.current=Date.now();setStartedAt(startedAtRef.current);setState("running");oneTick();if(tickRef.current<maxCount&&usedRef.current<capitalValue)timer.current=window.setInterval(oneTick,interval);}
+ function start(){if(state==="running")return;if(tickRef.current>=maxCount||usedRef.current>=capitalValue){return;}startedAtRef.current=Date.now();setState("running");oneTick();if(tickRef.current<maxCount&&usedRef.current<capitalValue)timer.current=window.setInterval(oneTick,interval);}
  function pause(){stop();setState("paused");}
  async function loadMarket(){if(!token.trim()){return;}setLoading(true);try{const data=await fetchDexScreenerToken(chain,token);setRealVolume(data.volume24hUsd);setLiquidity(data.liquidityUsd);}catch{setRealVolume(null);setLiquidity(null);}finally{setLoading(false);}}
  useEffect(()=>()=>{if(timer.current!==null)window.clearInterval(timer.current);},[]);
