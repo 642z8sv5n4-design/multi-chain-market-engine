@@ -4,6 +4,7 @@ import { EMPTY_PAPER_PORTFOLIO, executePaperOrder, markToMarket, type PaperFill,
 import { decideTrade, nextSimulatedPrice, type SimulationScenario } from "./engine/simulation";
 import type { ChainId, MarketSnapshot } from "./domain/market";
 import { fetchDexScreenerToken } from "./adapters/dexscreener";
+import VolumeSimulator from "./VolumeSimulator";
 
 type BotState = "stopped" | "running" | "paused";
 type MarketMode = "simulated" | "live";
@@ -27,6 +28,7 @@ function chartPoints(values:number[],width=320,height=90):string{
 export default function App(){
  const saved=useMemo(()=>loadSaved(),[]);
  const [botState,setBotState]=useState<BotState>("stopped");
+ const [activeModule,setActiveModule]=useState<"trading"|"volume">("trading");
  const [mode,setMode]=useState<MarketMode>(saved.mode??"simulated");
  const [scenario,setScenario]=useState<SimulationScenario>(saved.scenario??"uptrend");
  const [speed,setSpeed]=useState(saved.speed??1);
@@ -125,7 +127,8 @@ export default function App(){
  const priceLine=chartPoints(prices),equityLine=chartPoints(equity);
  return <div className="simple-app">
   <header className="simple-header"><div className="simple-brand"><span><Activity size={21}/></span><div><b>MARKET ENGINE</b><small>LABORATOIRE DE TRADING</small></div></div><span className={mode==="simulated"?"simple-mode":"simple-mode live"}><i/>{mode==="simulated"?"MARCHÉ FICTIF":"MARCHÉ RÉEL · PAPER"}</span></header>
-  <main className="simple-main">
+  <div className="module-tabs"><button className={activeModule==="trading"?"active":""} onClick={()=>setActiveModule("trading")}><Bot size={15}/> Trading Bot</button><button className={activeModule==="volume"?"active":""} onClick={()=>setActiveModule("volume")}><Activity size={15}/> Volume Simulator</button></div>
+  {activeModule==="volume"?<VolumeSimulator/>:<main className="simple-main">
    <div className="simple-intro"><p>TON ESPACE DE TEST</p><h1>Bonjour 👋</h1><span>Observe, teste et comprends chaque décision du bot.</span></div>
    <div className="sim-mode-switch"><button className={mode==="simulated"?"selected":""} onClick={()=>{setMode("simulated");setBotState("stopped");priceRef.current=1;setPrice(1);pricesRef.current=[1];setPrices([1]);setMarket(null);addLog("Mode changé","Tu utilises maintenant un marché entièrement fictif.");}}><FlaskConical size={17}/> Marché simulé</button><button className={mode==="live"?"selected":""} onClick={()=>{setMode("live");setBotState("stopped");priceRef.current=0;setPrice(0);pricesRef.current=[];setPrices([]);setMarket(null);addLog("Mode changé","Prix DexScreener réels, transactions toujours fictives.");}}><Wifi size={17}/> Prix réels</button></div>
    <section className="simple-status"><div><small>ÉTAT DU BOT</small><b className={botState}>{names[botState]}</b><small className="status-explain">{botState==="running"?(mode==="simulated"?"Analyse automatique toutes les 2 secondes":"Analyse automatique toutes les 15 secondes"):botState==="paused"?"En attente de reprise":"Prêt à démarrer"}</small></div><span className={botState==="running"?"simple-live":""}/></section>
@@ -136,7 +139,7 @@ export default function App(){
    <section className="simple-card"><div className="simple-card-head"><h2><Bot size={17}/> Activité du bot</h2><span>{signals} signal(s) · {rejected} refus</span></div><div className="activity-stats"><div><small>Dernière analyse</small><b>{logs[0]?.time??"—"}</b></div><div><small>Prochaine analyse</small><b>{botState==="running"?(mode==="simulated"?"Dans 2 s":"Dans 15 s"):"En pause"}</b></div></div><div className="activity-feed">{logs.slice(0,12).map(item=><div className={`activity-row ${item.kind}`} key={item.id}><span className="activity-dot"/><div><b>{item.title}</b><p>{item.detail}</p><small>{item.time}</small></div></div>)}</div></section>
    <section className="simple-card"><div className="simple-card-head"><h2>Historique des transactions</h2><span>{history.length} / 100</span></div>{history.length===0?<p className="simple-hint">Aucune transaction pour le moment. Lance le scénario « Hausse progressive » pour observer un premier signal d'achat.</p>:history.slice(0,12).map((f,i)=><div className="simple-history" key={f.order.id+i}><b className={f.order.side}>{f.order.side==="buy"?"Achat":"Vente"}</b><span>{euro(f.order.amountUsd/EUR_USD)} · {f.fillPriceUsd.toPrecision(6)} $ · frais {euro(f.feeUsd/EUR_USD)}</span><small>{new Date(f.order.createdAt).toLocaleTimeString("fr-FR")}</small></div>)}</section>
    <p className="simple-footnote">Simulation uniquement. Le mode « Prix réels » lit les prix publics DexScreener mais n'envoie aucune transaction. Les scénarios fictifs ne reproduisent pas exactement les conditions d'un marché réel.</p>
-  </main>
+  </main>}
   {showConfig&&<div className="simple-overlay" onClick={()=>setShowConfig(false)}><div className="simple-modal" onClick={e=>e.stopPropagation()}><div className="simple-modal-head"><h2>Configurer mon bot</h2><button onClick={()=>setShowConfig(false)}>✕</button></div><label>Réseau<select value={chain} onChange={e=>setChain(e.target.value as ChainId)}><option value="solana">Solana</option><option value="ethereum">Ethereum</option><option value="base">Base</option><option value="bnb">BNB Chain</option></select></label><label>Adresse du token<input value={token} onChange={e=>setToken(e.target.value)} placeholder={mode==="simulated"?"Facultatif en mode fictif":"Adresse du contrat du token"}/></label><label>Capital initial (€)<input type="number" min="1" value={budget} onChange={e=>setBudget(e.target.value)}/></label><label>Montant par achat (€)<input type="number" min="1" value={orderSize} onChange={e=>setOrderSize(e.target.value)}/></label><label>Perte maximale globale (€)<input type="number" min="1" value={maxLoss} onChange={e=>setMaxLoss(e.target.value)}/></label><label>Nombre maximum de transactions<input type="number" min="1" max="500" value={maxTrades} onChange={e=>setMaxTrades(e.target.value)}/></label><label>Objectif de bénéfice (%)<input type="number" min="0.1" max="100" step="0.1" value={takeProfit} onChange={e=>setTakeProfit(e.target.value)}/></label><label>Stop-loss de position (%)<input type="number" min="0.1" max="100" step="0.1" value={stopLoss} onChange={e=>setStopLoss(e.target.value)}/></label><button className="simple-save" onClick={()=>{setShowConfig(false);addLog("Configuration enregistrée","Les paramètres du bot ont été mis à jour.");}} disabled={Number(budget)<=0||Number(orderSize)<=0||Number(maxLoss)<=0||Number(maxTrades)<=0||Number(takeProfit)<=0||Number(stopLoss)<=0}>Enregistrer</button></div></div>}
  </div>;
 }
