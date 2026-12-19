@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { CandlestickSeries, HistogramSeries, createChart, createSeriesMarkers, type IChartApi, type ISeriesApi, type UTCTimestamp } from "lightweight-charts";
+import { CandlestickSeries, HistogramSeries, createChart, createSeriesMarkers, type IChartApi, type ISeriesApi, type Time, type UTCTimestamp } from "lightweight-charts";
 import type { ChainId } from "../domain/market";
 
 type Tx = { id:number; timestamp:number; wallet:string; side:"buy"|"sell"; amount:number; fee:number };
@@ -14,7 +14,7 @@ export default function SimulationMarketChart({chain,pairAddress,marketPriceUsd,
  const realCandles=useRef<ISeriesApi<"Candlestick">|null>(null);
  const simulatedCandles=useRef<ISeriesApi<"Candlestick">|null>(null);
  const volumeSeries=useRef<ISeriesApi<"Histogram">|null>(null);
- const markersRef=useRef<ReturnType<typeof createSeriesMarkers<UTCTimestamp>>|null>(null);
+ const markersRef=useRef<ReturnType<typeof createSeriesMarkers<Time>>|null>(null);
  const baseCandles=useRef<Candle[]>([]);
  const [loading,setLoading]=useState(false);
  const [error,setError]=useState("");
