@@ -31,8 +31,11 @@ export default function VolumeSimulator(){
   if(tickRef.current>=maxCount || (startedAtRef.current!==null&&Date.now()-startedAtRef.current>=durationMs)){stop();return;}
   const index=tickRef.current, isAlternate=scenario==="alternate", buy=isAlternate?index%2===0:((index*37)%100)<safeNum(buyShare,0,100);
   const fee=amount*venueRate, slip=amount*slipRate, wallet=(index%walletCount)+1;
-  const entry:Tx={id:index+1,time:new Date().toLocaleTimeString("fr-FR"),timestamp:Date.now(),wallet:`Wallet virtuel ${wallet}`,side:buy?"buy":"sell",amount,fee};
-  tickRef.current+=1;volumeRef.current+=amount;feeRef.current+=fee;usedRef.current=Math.min(capitalValue,usedRef.current+(buy?amount+fee:fee));
+  const totalCost=fee+networkCost+slip;
+  const requiredCapital=(buy?amount:0)+totalCost;
+  if(usedRef.current+requiredCapital>capitalValue){stop();return;}
+  const entry:Tx={id:index+1,time:new Date().toLocaleTimeString("fr-FR"),timestamp:Date.now(),wallet:`Wallet virtuel ${wallet}`,side:buy?"buy":"sell",amount,fee,networkFee:networkCost,slippageCost:slip};
+  tickRef.current+=1;volumeRef.current+=amount;feeRef.current+=totalCost;usedRef.current+=requiredCapital;
   setTick(tickRef.current);setVolume(volumeRef.current);setFees(feeRef.current);setUsed(usedRef.current);
   if(buy)setBuys(v=>v+1);else setSells(v=>v+1);
   txRef.current=[entry,...txRef.current].slice(0,200);setTxs(txRef.current);
