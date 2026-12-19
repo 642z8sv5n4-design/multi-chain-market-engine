@@ -14,7 +14,7 @@ export default function SimulationMarketChart({chain,pairAddress,marketPriceUsd,
  const realCandles=useRef<ISeriesApi<"Candlestick">|null>(null);
  const simulatedCandles=useRef<ISeriesApi<"Candlestick">|null>(null);
  const volumeSeries=useRef<ISeriesApi<"Histogram">|null>(null);
- const markersRef=useRef<ReturnType<typeof createSeriesMarkers>|null>(null);
+ const markersRef=useRef<ReturnType<typeof createSeriesMarkers<UTCTimestamp>>|null>(null);
  const baseCandles=useRef<Candle[]>([]);
  const [loading,setLoading]=useState(false);
  const [error,setError]=useState("");
